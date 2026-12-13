@@ -304,4 +304,4 @@ Please read [this document](https://github.com/Mhatxotic/Engine?tab=readme-ov-fi
 Thank you for your interest in contributing to the [Diggers](https://github.com/Mhatxotic/Diggers) project. If you decide to contribute code in any way — whether that may be via [issues](https://github.com/Mhatxotic/Diggers/issues), [discussions](https://github.com/Mhatxotic/Diggers/discussions), [pull requests](https://github.com/Mhatxotic/Diggers/pulls) or any other medium then by doing so you accept that you give full and permanent permission for us to use and modify your code as we see fit. As gratitude, your (nick)name or organisation will be credited in the [credits](#credits) section in this file and in the credits section of the game.
 
 <sup><sub><sup><sub>[↑ Top](#contents)</sub></sup></sub></sup>
-## Copyright © 2006-2026 Mhatxotic Design. All Rights Reserved.
+## Copyright © 2006-2027 Mhatxotic Design. All Rights Reserved.

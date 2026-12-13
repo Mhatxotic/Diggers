@@ -7,7 +7,7 @@
 -- 888---d88'--888--`88.---.88'-`88.---.88'-888-----o--888-`88b.--oo----.d8P --
 -- 888bd8P'--oo888oo-`Y8bod8P'---`Y8bod8P'-o888ooood8-o888o-o888o-8""8888P'- --
 -- ========================================================================= --
--- (c) Mhatxotic Design, 2026          (c) Millennium Interactive Ltd., 1994 --
+-- (c) Mhatxotic Design, 2027          (c) Millennium Interactive Ltd., 1994 --
 -- ========================================================================= --
 -- Core function aliases --------------------------------------------------- --
 local abs<const>, ceil<const>, error<const>, floor<const>, format<const>,
@@ -4767,7 +4767,8 @@ end
 -- Pre-initialisation ------------------------------------------------------ --
 local function OnPreInitAPI(GetAPI)
   -- Some engine function aliases required in the scope
-  local MaskCreateZero<const> = Mask.CreateZero;
+  local CoreCatchup<const>, MaskCreateZero<const> =
+    Core.Catchup(), Mask.CreateZero;
   -- Shared variables only needed in this scope
   local Fade<const>, GetMouseX<const>, GetMouseY<const>, InitLose<const>,
     InitLoseDead<const>, InitWin<const>, InitWinDead<const>,
@@ -4896,6 +4897,8 @@ local function OnPreInitAPI(GetAPI)
       return LoadResources("Continue", aAssetsContinue, OnLoaded) end;
     -- Run post loaded functions
     PostLoaded();
+    -- Catchup frames
+    CoreCatchup();
   end
   -- Sell all available items of specified type ---------------------------- --
   local function SellSpecifiedItems(oObj, iItemId)
