@@ -24,6 +24,7 @@
     "lua_gcpause": 0,
     "lua_script": "src/main.lua",
     "lua_ticktimeout": 10,
+    "sql_maxsize": 8388608,
     "vid_orheight": 240,
     "vid_orwidth": 320,
     "vid_subpixround": 2,
