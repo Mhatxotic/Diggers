@@ -1268,7 +1268,7 @@ local function OnScriptLoaded(GetAPI)
     UpdateBindsLines();
   end
   -- Get OK result for Variable:SetInteger()
-  local iVROK<const> = Variable.Result.OK;
+  local iVROK<const> = Variable.SetResult.OK;
   -- Binds area clicked
   local function OnBindsClick()
     -- Prevent an unselected option being indexed

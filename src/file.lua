@@ -11,14 +11,16 @@
 -- ========================================================================= --
 -- Core function aliases --------------------------------------------------- --
 local cos<const>, error<const>, floor<const>, format<const>, pairs<const>,
-  sin<const>, tonumber<const>, create<const>, unpack<const> =
+  sin<const>, tonumber<const>, create<const>, unpack<const>, xpcall<const> =
     math.cos, error, math.floor, string.format, pairs, math.sin, tonumber,
-    table.create, table.unpack;
+    table.create, table.unpack, xpcall;
 -- Engine function aliases ------------------------------------------------- --
 local CoreLogEx<const>, UtilFormatNumber<const>, UtilFormatTime<const>,
-  CoreGetOSTime<const>, CoreGetTime<const>, VariableSave<const> =
+  CoreGetOSTime<const>, CoreGetTime<const>, CoreGetStack<const>,
+  CoreWriteEx<const>, VariableSave<const>, oSaveResult<const> =
     Core.LogEx, Util.FormatNumber, Util.FormatTime, Core.GetOSTime,
-    Core.GetTime, Variable.Save;
+    Core.GetTime, Core.GetStack, Core.WriteEx, Variable.Save,
+    Variable.SaveResult;
 -- Diggers function and data aliases --------------------------------------- --
 local BlitLT, Fade, InitCon, LoadResources, PlayStaticSound, PrintC,
   RenderFade, RenderShadow, RenderTipShadow, SetCallbacks, SetHotSpot, SetKeys,
@@ -36,11 +38,17 @@ local iHotSpotIdLoadOnly,              -- Hot spot id (Load only)
       iKeyBankIdLoadSave,              -- Key bank id (Load AND save)
       iKeyBankIdNoLoadSave,            -- Key bank id (No load/save)
       iKeyBankIdSaveOnly,              -- Key bank id (Save only)
-      iSClick, iSSelect,               -- Sound effect ids
+      iSClick, iSError, iSSelect,      -- Sound effect ids
       iSelected;                       -- File selected
 local sEmptyString<const> = "";        -- An empty string
 local sMsg,                            -- Title text
       texFile, texZmtc;                -- File screen and zmtc texture
+-- CVar save results we care about ----------------------------------------- --
+local oCodesSuccess<const> = {
+  [oSaveResult.OK]               = true, -- Save OK
+  [oSaveResult.OK_PURGE]         = true, -- Purge OK
+  [oSaveResult.OK_NOTHING_TO_DO] = true, -- Save OK (no data changed)
+};
 -- Match text -------------------------------------------------------------- --
 local sFileMatchText<const> =
   "^(%d+),(%d+),(%d+),(%d+),(%d+),(%d+),(%d+),(%d+),(%d+),(%d+),(%d+),(%d+),\z
@@ -242,18 +250,54 @@ local function Select(iId)
   SetKeys(true, iKeyBankIdSelected);
   SetHotSpot(iHotSpotIdSelected);
 end
+-- Commit database --------------------------------------------------------- --
+local function Commit(cvSlot)
+  -- Commit CVars on the game engine to persistent storage
+  local bResult<const>, vResult<const> =
+    xpcall(VariableSave, CoreGetStack, cvSlot);
+  -- If succeeded?
+  if bResult then
+    -- If save or purge succeeded?
+    if oCodesSuccess[vResult] then
+      -- If more than zero changes? Play success sound
+      PlayStaticSound(iSSelect);
+      -- Return success
+      return;
+    end
+    -- Play error sound
+    PlayStaticSound(iSError);
+    -- Return failure reason
+    return vResult;
+  end
+  -- Put error in console in a bright red colour
+  CoreWriteEx(vResult, 7);
+  -- Play error sound
+  PlayStaticSound(iSError);
+  -- Return failure
+  return -1;
+end
 -- Delete file ------------------------------------------------------------- --
 local function GoDelete()
   -- No id? Ignore
   if not iSelected or aFileData[iSelected] == nil then return end;
-  -- Play sound
-  PlayStaticSound(iSSelect);
-  -- Write data
-  aSaveSlot[iSelected]:SetEmpty();
+  -- Get selected slot
+  local cvSlot<const> = aSaveSlot[iSelected];
+  -- Store data incase of problem
+  local sBackup<const> = cvSlot:GetString();
+  -- Clear variable data
+  cvSlot:SetEmpty();
+  -- Commit data and if failed?
+  local iResult<const> = Commit(cvSlot);
+  if iResult then
+    -- Set message
+    sMsg = format("FILE %d NOT DELETED! (CODE %d)", iSelected, iResult);
+    -- Restore backup
+    cvSlot:SetString(sBackup);
+    -- Done
+    return;
+  end
   -- Set message
   sMsg = format("FILE %d DELETED SUCCESSFULLY!", iSelected);
-  -- Commit CVars on the game engine to persistent storage
-  VariableSave();
   -- Refresh data
   aFileData, aNameData = LoadSaveData();
   -- Key bank and hot spot selected
@@ -313,10 +357,12 @@ local function GoSave()
     else iLevelsCompleted = iLevelsCompleted.." "..iZoneId end;
     iZonesCompleted = iZonesCompleted + 1;
   end
-  -- Play sound
-  PlayStaticSound(iSSelect);
-  -- Write data
-  aSaveSlot[iSelected]:SetString(
+  -- Get selected slot
+  local cvSlot<const> = aSaveSlot[iSelected];
+  -- Store old data incase of problem
+  local sBackup<const> = cvSlot:GetString();
+  -- Write new data
+  cvSlot:SetString(
     format("%u,%u,%u,%d,%d,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%s",
       CoreGetOSTime(), oGlobalData.gTotalTimeTaken,
       oGlobalData.gSelectedRace, oGlobalData.gBankBalance,
@@ -326,12 +372,20 @@ local function GoSave()
       oGlobalData.gTotalGemsFound, oGlobalData.gTotalIncome,
       oGlobalData.gTotalDug, oGlobalData.gTotalEnemyKills,
       oGlobalData.gTotalPurchases, iZonesCompleted, iLevelsCompleted));
+  -- Commit data and if failed?
+  local iResult<const> = Commit(cvSlot);
+  if iResult then
+    -- Set message
+    sMsg = format("FILE %d NOT SAVED (CODE %d)!", iSelected, iResult);
+    -- Restore backup
+    cvSlot:SetString(sBackup);
+    -- Done
+    return;
+  end
   -- Set message
   sMsg = format("FILE %d SAVED SUCCESSFULLY!", iSelected);
   -- Can exit to title
   oGlobalData.gGameSaved = true;
-  -- Commit CVars on the game engine to persistent storage
-  VariableSave();
   -- Refresh data
   aFileData, aNameData = LoadSaveData();
   -- Set key bank and hot spot to load and save
@@ -399,7 +453,7 @@ local function OnScriptLoaded(GetAPI)
   -- Set assets data
   aAssets = { oAssetsData.file, oAssetsData.zmtc };
   -- Set sound effect ids
-  iSClick, iSSelect = oSfxData.CLICK, oSfxData.SELECT;
+  iSClick, iSError, iSSelect = oSfxData.CLICK, oSfxData.ERROR, oSfxData.SELECT;
   -- Setup key banks
   local oKeys<const> = Input.KeyCodes;
   local iPress<const> = Input.States.PRESS;

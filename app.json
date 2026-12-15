@@ -25,6 +25,8 @@
     "lua_script": "src/main.lua",
     "lua_ticktimeout": 10,
     "sql_maxsize": 8388608,
+    "sql_softlimit": 524288,
+    "sql_hardlimit": 1048576,
     "vid_orheight": 240,
     "vid_orwidth": 320,
     "vid_subpixround": 2,
